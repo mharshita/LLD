@@ -10,9 +10,10 @@ import java.util.concurrent.*;
 
 public class TaskExecutorService {
     private static final int MAX_TASKS_EXECUTING = 10;
+    private final Semaphore semaphore = new Semaphore(MAX_TASKS_EXECUTING);
 
-    private final Queue<Task> failedTasks = new ConcurrentLinkedDeque<>();
-    private final Queue<Task> completedTasks = new ConcurrentLinkedDeque<>();
+    private final Queue<Task> failedTasks = new ConcurrentLinkedQueue<>();
+    private final Queue<Task> completedTasks = new ConcurrentLinkedQueue<>();
     private Task[] cancelledTasks;
     private final PriorityBlockingQueue<Task> scheduledTasksQueue;
 
@@ -22,48 +23,52 @@ public class TaskExecutorService {
         this.scheduledTasksQueue = scheduledTasksQueue;
     }
 
-    public void runTasks() {
-        try(ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<?>> futures = new ArrayList<>();
+    private void runTasks() {
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
 
-            int tasksSubmitted = 0;
-
-            while(!readyTasksQueue.isEmpty() && tasksSubmitted < MAX_TASKS_EXECUTING) {
+            while (!readyTasksQueue.isEmpty()) {
                 Task task = readyTasksQueue.poll();
 
-                Future<?> future = executor.submit(() -> {
+                if (task == null) {
+                    break;
+                }
+
+                executor.submit(() -> {
+                    boolean permitAcquired = false;
+
                     try {
-                        task.markTaskRunning();
+                        semaphore.acquire();
+                        permitAcquired = true;
+
+                        if (!task.markTaskRunning()) {
+                            return;
+                        }
 
                         task.displayTask();
 
-                        task.markTaskCompleted();
+                        if (task.markTaskCompleted()) {
+                            completedTasks.add(task);
+                        }
 
-                        completedTasks.add(task);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+
                     } catch (Exception e) {
                         task.markTaskFailed();
                         failedTasks.add(task);
+                        System.err.println("Task failed: " + e.getMessage());
+
+                    } finally {
+                        if (permitAcquired) {
+                            semaphore.release();
+                        }
                     }
                 });
-
-                futures.add(future);
-                tasksSubmitted++;
-            }
-
-            for (Future<?> future: futures) {
-                try {
-                    future.get();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                } catch (ExecutionException e) {
-                    e.printStackTrace();
-                }
             }
         }
     }
 
-    public void execute() {
+    public synchronized ExecutionStatus execute() {
         LocalDateTime now = LocalDateTime.now();
 
         while (!scheduledTasksQueue.isEmpty() && !scheduledTasksQueue.peek().getExecutionTime().isAfter(now)) {
@@ -72,5 +77,23 @@ public class TaskExecutorService {
         }
 
         runTasks();
+
+        return ExecutionStatus.SUCCESS;
+    }
+
+    public Queue<Task> getCompletedTasks() {
+        return completedTasks;
+    }
+
+    public Queue<Task> getFailedTasks() {
+        return failedTasks;
+    }
+
+    public int getReadyTasksCount() {
+        return readyTasksQueue.size();
+    }
+
+    public int getScheduledTasksCount() {
+        return scheduledTasksQueue.size();
     }
 }

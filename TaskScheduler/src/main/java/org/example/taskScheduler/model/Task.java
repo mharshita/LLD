@@ -4,12 +4,13 @@ import main.java.org.example.taskScheduler.enums.TaskPriority;
 import main.java.org.example.taskScheduler.enums.TaskStatus;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class Task {
     private final int id;
     private final String name;
     private final String description;
-    private TaskStatus status;
+    private final AtomicReference<TaskStatus> status;
     private final TaskPriority priority;
     private final LocalDateTime executionTime;
 
@@ -17,7 +18,7 @@ public class Task {
         this.id = id;
         this.name = name;
         this.description = description;
-        this.status = TaskStatus.CREATED;
+        this.status = new AtomicReference<>(TaskStatus.CREATED);
         this.executionTime = executionTime;
         this.priority = priority;
     }
@@ -27,6 +28,9 @@ public class Task {
         System.out.println("Priority: " + priority);
         System.out.println("Name: " + name);
         System.out.println(description);
+
+        System.out.println("Thread: " + Thread.currentThread());
+        System.out.println("Is Virtual: " + Thread.currentThread().isVirtual());
     }
 
     public LocalDateTime getExecutionTime() {
@@ -37,28 +41,42 @@ public class Task {
         return priority;
     }
 
-    public void markTaskCancelled() {
-        this.status = TaskStatus.CANCELLED;
-        System.out.println("Task: " + id + " " + status);
+    public TaskStatus getStatus() {
+        return status.get();
     }
 
-    public void markTaskFailed() {
-        this.status = TaskStatus.FAILED;
-        System.out.println("Task: " + id + " " + status);
+    public boolean markTaskScheduled() {
+        return status.compareAndSet(
+                TaskStatus.CREATED,
+                TaskStatus.SCHEDULED
+        );
     }
 
-    public void markTaskCompleted() {
-        this.status = TaskStatus.COMPLETED;
-        System.out.println("Task: " + id + " " + status);
+    public boolean markTaskRunning() {
+        return status.compareAndSet(
+                TaskStatus.SCHEDULED,
+                TaskStatus.RUNNING
+        );
     }
 
-    public void markTaskScheduled() {
-        this.status = TaskStatus.SCHEDULED;
-        System.out.println("Task: " + id + " " + status);
+    public boolean markTaskCompleted() {
+        return status.compareAndSet(
+                TaskStatus.RUNNING,
+                TaskStatus.COMPLETED
+        );
     }
 
-    public void markTaskRunning() {
-        this.status = TaskStatus.RUNNING;
-        System.out.println("Task: " + id + " " + status);
+    public boolean markTaskFailed() {
+        return status.compareAndSet(
+                TaskStatus.RUNNING,
+                TaskStatus.FAILED
+        );
+    }
+
+    public boolean markTaskCancelled() {
+        return status.compareAndSet(
+                TaskStatus.SCHEDULED,
+                TaskStatus.CANCELLED
+        );
     }
 }

@@ -15,7 +15,13 @@ public class Scheduler {
     }
 
     public void scheduleTask(Task task) {
+        if (!task.markTaskScheduled()) {
+            throw new IllegalStateException(
+                    "Task cannot be scheduled from status: "
+                            + task.getStatus()
+            );
+        }
+
         scheduledTasksQueue.add(task);
-        task.markTaskScheduled();
     }
 }

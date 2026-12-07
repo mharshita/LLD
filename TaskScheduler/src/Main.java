@@ -28,11 +28,34 @@ public class Main {
                 TaskPriority.HIGH
         );
 
+        Task task3 = new Task(
+                3,
+                "Third task",
+                "This is the third task",
+                LocalDateTime.now(),
+                TaskPriority.MEDIUM
+        );
+
+        Task task4 = new Task(
+                4,
+                "Fourth task",
+                "This is the fourth task",
+                LocalDateTime.now(),
+                TaskPriority.HIGH
+        );
+
+
         scheduler.scheduleTask(task1);
         scheduler.scheduleTask(task2);
+        scheduler.scheduleTask(task3);
+        scheduler.scheduleTask(task4);
 
         TaskExecutorService service = new TaskExecutorService(scheduler.getScheduledTasksQueue());
 
         service.execute();
+
+        System.out.println("Completed tasks: " + service.getCompletedTasks().size());
+
+        System.out.println("Failed tasks: " + service.getFailedTasks().size());
     }
 }
