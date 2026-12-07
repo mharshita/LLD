@@ -6,36 +6,60 @@ import main.java.org.example.taskScheduler.model.Task;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.*;
 
 public class TaskExecutorService {
     private static final int MAX_TASKS_EXECUTING = 10;
 
-    private Task[] failedTasks;
-    private final List<Task> completedTasks = new ArrayList<>();
+    private final Queue<Task> failedTasks = new ConcurrentLinkedDeque<>();
+    private final Queue<Task> completedTasks = new ConcurrentLinkedDeque<>();
     private Task[] cancelledTasks;
-    private final PriorityQueue<Task> scheduledTasksQueue;
+    private final PriorityBlockingQueue<Task> scheduledTasksQueue;
 
-    private final PriorityQueue<Task> readyTasksQueue = new PriorityQueue<>(Comparator.comparingInt((Task task) -> task.getPriority().getRank()).reversed());
+    private final PriorityBlockingQueue<Task> readyTasksQueue = new PriorityBlockingQueue<>(11, Comparator.comparingInt((Task task) -> task.getPriority().getRank()).reversed().thenComparing(Task::getExecutionTime));
 
-    public TaskExecutorService(PriorityQueue<Task> scheduledTasksQueue) {
+    public TaskExecutorService(PriorityBlockingQueue<Task> scheduledTasksQueue) {
         this.scheduledTasksQueue = scheduledTasksQueue;
     }
 
     public void runTasks() {
-        int tasksExecuted = 0;
+        try(ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<?>> futures = new ArrayList<>();
 
-        while (!readyTasksQueue.isEmpty() &&
-                tasksExecuted < MAX_TASKS_EXECUTING) {
+            int tasksSubmitted = 0;
 
-            Task task = readyTasksQueue.poll();
+            while(!readyTasksQueue.isEmpty() && tasksSubmitted < MAX_TASKS_EXECUTING) {
+                Task task = readyTasksQueue.poll();
 
-            task.markTaskRunning();
-            task.displayTask();
-            task.markTaskCompleted();
+                Future<?> future = executor.submit(() -> {
+                    try {
+                        task.markTaskRunning();
 
-            completedTasks.add(task);
+                        task.displayTask();
 
-            tasksExecuted++;
+                        task.markTaskCompleted();
+
+                        completedTasks.add(task);
+                    } catch (Exception e) {
+                        task.markTaskFailed();
+                        failedTasks.add(task);
+                    }
+                });
+
+                futures.add(future);
+                tasksSubmitted++;
+            }
+
+            for (Future<?> future: futures) {
+                try {
+                    future.get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (ExecutionException e) {
+                    e.printStackTrace();
+                }
+            }
         }
     }
 

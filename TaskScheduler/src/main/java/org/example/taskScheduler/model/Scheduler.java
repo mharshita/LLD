@@ -5,11 +5,12 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.concurrent.PriorityBlockingQueue;
 
 public class Scheduler {
-    private final PriorityQueue<Task> scheduledTasksQueue = new PriorityQueue<>(Comparator.comparing(Task::getExecutionTime));
+    private final PriorityBlockingQueue<Task> scheduledTasksQueue = new PriorityBlockingQueue<>(11, Comparator.comparing(Task::getExecutionTime));
 
-    public PriorityQueue<Task> getScheduledTasksQueue() {
+    public PriorityBlockingQueue<Task> getScheduledTasksQueue() {
         return scheduledTasksQueue;
     }
 
