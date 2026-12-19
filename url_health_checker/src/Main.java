@@ -2,6 +2,8 @@ import main.java.org.example.service.UrlHealthCheckService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class Main {
     public static void main(String[] args) {
@@ -13,30 +15,15 @@ public class Main {
                 "https://openai.com"
         );
 
-        List<Thread> threads = new ArrayList<>();
-
         UrlHealthCheckService service = new UrlHealthCheckService();
 
         long start = System.nanoTime();
 
-        for (String url: urls) {
-            Thread thread = new Thread(() -> {
-                service.checkUrl(url);
-            });
-
-            threads.add(thread);
-        }
-
-        for (Thread thread : threads) {
-            thread.start();
-        }
-
-        for(Thread thread: threads) {
-            try {
-                thread.join();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
+        try(ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (String url: urls) {
+                executor.submit(() -> {
+                    service.checkUrl(url);
+                });
             }
         }
 

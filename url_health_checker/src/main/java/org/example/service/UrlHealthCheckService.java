@@ -15,9 +15,10 @@ public class UrlHealthCheckService {
 
     public void checkUrl(String url) {
         try {
-            System.out.println(
-                    "Executing on: " + Thread.currentThread().getName()
-            );
+            Thread currentThread = Thread.currentThread();
+            System.out.println("Thread name: " + currentThread.getName());
+            System.out.println("Is virtual: " + currentThread.isVirtual());
+
             long start = System.nanoTime();
 
             HttpRequest request = HttpRequest.newBuilder()
