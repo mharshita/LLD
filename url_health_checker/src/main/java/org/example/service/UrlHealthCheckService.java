@@ -15,6 +15,9 @@ public class UrlHealthCheckService {
 
     public void checkUrl(String url) {
         try {
+            System.out.println(
+                    "Executing on: " + Thread.currentThread().getName()
+            );
             long start = System.nanoTime();
 
             HttpRequest request = HttpRequest.newBuilder()

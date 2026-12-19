@@ -1,5 +1,6 @@
 import main.java.org.example.service.UrlHealthCheckService;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class Main {
@@ -12,10 +13,26 @@ public class Main {
                 "https://openai.com"
         );
 
+        List<Thread> threads = new ArrayList<>();
+
         UrlHealthCheckService service = new UrlHealthCheckService();
 
         for (String url: urls) {
-            service.checkUrl(url);
+            Thread thread = new Thread(() -> {
+                service.checkUrl(url);
+            });
+
+            threads.add(thread);
+        }
+
+        for(Thread thread: threads) {
+            try {
+                thread.start();
+                thread.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 }
