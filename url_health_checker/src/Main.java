@@ -17,6 +17,8 @@ public class Main {
 
         UrlHealthCheckService service = new UrlHealthCheckService();
 
+        long start = System.nanoTime();
+
         for (String url: urls) {
             Thread thread = new Thread(() -> {
                 service.checkUrl(url);
@@ -25,14 +27,21 @@ public class Main {
             threads.add(thread);
         }
 
+        for (Thread thread : threads) {
+            thread.start();
+        }
+
         for(Thread thread: threads) {
             try {
-                thread.start();
                 thread.join();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
             }
         }
+
+        long end = System.nanoTime();
+
+        System.out.println("Total time: " + (end - start) / 1_000_000 + " ms");
     }
 }
